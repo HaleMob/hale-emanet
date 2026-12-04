@@ -148,7 +148,7 @@ table.tablo{width:100%;border-collapse:collapse;font-size:13.5px}
 .tablo .sayi{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tablo .acik-adet{font-weight:700}
 @media (max-width:640px){.mgizle{display:none}}
-.kod{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;color:var(--soluk)}
+.kod{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;color:var(--soluk);white-space:nowrap}
 .urun-ad{font-weight:600}
 .soluk{color:var(--soluk)}
 .kirmizi{color:var(--kirmizi)}
@@ -524,7 +524,7 @@ function urunAra(q, limit) {
   return sonuc.sort((a, b) => puan(a) - puan(b) || a.aF.localeCompare(b.aF)).slice(0, limit || 40);
 }
 const acikMi = e => e.durum === 'ACIK' || e.durum === 'KISMI';
-const gecikti = e => acikMi(e) && e.vadeTarihi && e.vadeTarihi < bugun();
+const gecikti = e => !!(acikMi(e) && e.vadeTarihi && e.vadeTarihi < bugun());
 const yazabilir = () => S.kul && S.kul.rol !== 'izleyici';
 const admin = () => S.kul && S.kul.rol === 'admin';
 const kulAd = k => { const u = S.veri && S.veri.kullanicilar.find(x => x.kullanici === k); return u ? u.adSoyad : (k || ''); };
@@ -558,9 +558,11 @@ async function api(islem, veri, secenek) {
   secenek = secenek || {};
   if (!API_URL) throw new Error('API_URL ayarlanmamış. index.html içinde API_URL satırına Apps Script adresini yazın.');
   yukleniyor(true, secenek.ince);
+  const zamanAsimi = new AbortController();
+  const zamanlayici = setTimeout(() => zamanAsimi.abort(), secenek.sure || 60000);
   try {
     const yanit = await fetch(API_URL, {
-      method: 'POST', redirect: 'follow',
+      method: 'POST', redirect: 'follow', signal: zamanAsimi.signal,
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(Object.assign({ islem, token: S.token }, veri || {}))
     });
@@ -573,9 +575,10 @@ async function api(islem, veri, secenek) {
     if (j.veri) veriYukle(j.veri);
     return j;
   } catch (e) {
+    if (e && e.name === 'AbortError') throw new Error('Sunucu 1 dakikadır yanıt vermedi. Google tarafı geçici olarak yavaş olabilir; birkaç saniye sonra tekrar deneyin.');
     if (e instanceof TypeError) throw new Error('Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.');
     throw e;
-  } finally { yukleniyor(false); }
+  } finally { clearTimeout(zamanlayici); yukleniyor(false); }
 }
 
 function veriYukle(v) {
@@ -999,9 +1002,9 @@ function yonetimCiz() {
     ic = `<div class="kart-bas"><h2>Excel'den toplu aktarım</h2><button class="btn" data-act="sablonIndir">⤓ Boş şablonu indir</button></div>
     <div class="kart-ic">
       <div class="bilgi-bant" style="line-height:1.6"><b>Nasıl kullanılır?</b><br>
-        1) Şablonu indirin, mevcut Excel listenizdeki <b>şu an açık olan</b> emanetleri bu sütunlara kopyalayın.<br>
-        2) <b>Yön</b> sütununa ALDIK veya VERDİK yazın. Tarihler GG.AA.YYYY olabilir.<br>
-        3) <b>Belge No</b> boş bırakılırsa sistem irsaliye numarasını otomatik verir (EA/EV-KOD-YIL-SIRA); doluysa yazdığınız korunur. Aynı yön + tarih + cari + belge no + mağaza olan satırlar tek fiş olur. Cari yoksa otomatik açılır.<br>
+        1) Mevcut emanet listenizi (her cari için ayrı dosya olabilir) doğrudan seçin ya da boş şablonu doldurun.<br>
+        2) Yön sütunu yoksa dosya başlığından (ör. "EMANET VERİLEN ÜRÜNLER") anlaşılır; anlaşılamazsa önizlemede seçersiniz.<br>
+        3) <b>Kendi takip dosyanızı da doğrudan yükleyebilirsiniz</b> (ör. "FİRMA, ÜRÜN KODU, ÜRÜN TANIMI, ÜRÜN ADET, EMANET DURUMU, VERİLEN TARİH, TESLİM ALINAN TARİH" sütunlu listeler). Teslim/iade tarihi dolu satırlar kapanmış olarak gelir. "BİMEV MOBİLYA" gibi yazımlar mevcut "BİMEV MOB." carisiyle eşleşir. İrsaliye numaraları tarih sırasıyla otomatik verilir.<br>
         4) Dosyayı seçin, önizlemeyi kontrol edip "Aktar"a basın.</div>
       <input type="file" id="iceDosya" accept=".xlsx,.xls,.csv" class="girdi" style="padding:8px">
       <div id="iceOnizleme" style="margin-top:14px"></div>
@@ -1560,75 +1563,259 @@ const excelSatir = e => ({
   'Beklenen Dönüş': tarihF(e.vadeTarihi), 'Gecikme (gün)': gecikti(e) ? gunFarki(e.vadeTarihi, bugun()) : '',
   'Durum': DURUM[e.durum][0], 'Açıklama': e.aciklama, 'Kaydeden': kulAd(e.olusturan)
 });
-const SABLON_SUTUN = ['Yön', 'Tarih', 'Cari', 'Mağaza', 'Marka', 'Ürün Kodu', 'Ürün Adı', 'Adet', 'Birim Fiyat', 'Belge No', 'Beklenen Dönüş', 'Açıklama'];
+const SABLON_SUTUN = ['Yön', 'Tarih', 'Cari', 'Mağaza', 'Marka', 'Ürün Kodu', 'Ürün Adı', 'Adet', 'Birim Fiyat', 'Belge No', 'Beklenen Dönüş', 'Teslim/İade Tarihi', 'Açıklama'];
 async function sablonIndir() {
   await excelYaz('emanet_aktarim_sablonu.xlsx', [['Emanetler', [
-    { 'Yön': 'ALDIK', 'Tarih': '15.11.2026', 'Cari': S.veri.cariler[0] ? S.veri.cariler[0].unvan : 'HENSAN MOB.', 'Mağaza': S.veri.ayarlar.magazalar[0] || '', 'Marka': 'Bellona', 'Ürün Kodu': '123456', 'Ürün Adı': 'Örnek Yatak 160x200', 'Adet': 2, 'Birim Fiyat': '', 'Belge No': '', 'Beklenen Dönüş': '15.12.2026', 'Açıklama': 'Bu örnek satırı silin' },
-    { 'Yön': 'VERDİK', 'Tarih': '18.11.2026', 'Cari': 'YENİ FİRMA ÖRNEK', 'Mağaza': S.veri.ayarlar.magazalar[1] || '', 'Marka': 'Mondi', 'Ürün Kodu': '', 'Ürün Adı': 'Örnek Sandalye', 'Adet': 6, 'Birim Fiyat': 1500, 'Belge No': '', 'Beklenen Dönüş': '', 'Açıklama': '' }
+    { 'Yön': 'ALDIK', 'Tarih': '15.11.2026', 'Cari': S.veri.cariler[0] ? S.veri.cariler[0].unvan : 'HENSAN MOB.', 'Mağaza': S.veri.ayarlar.magazalar[0] || '', 'Marka': 'Bellona', 'Ürün Kodu': '20LAC3D', 'Ürün Adı': 'LAURA COMFORT ÜÇLÜ', 'Adet': 2, 'Birim Fiyat': '', 'Belge No': '', 'Beklenen Dönüş': '15.12.2026', 'Teslim/İade Tarihi': '', 'Açıklama': 'Bu örnek satırları silin' },
+    { 'Yön': 'VERDİK', 'Tarih': '18.08.2026', 'Cari': 'YENİ FİRMA ÖRNEK', 'Mağaza': S.veri.ayarlar.magazalar[1] || '', 'Marka': 'Mondi', 'Ürün Kodu': '', 'Ürün Adı': 'Örnek Sandalye', 'Adet': 6, 'Birim Fiyat': 1500, 'Belge No': '', 'Beklenen Dönüş': '', 'Teslim/İade Tarihi': '25.08.2026', 'Açıklama': 'Teslim/iade tarihi dolu → kapanmış olarak gelir' }
   ]]]);
 }
+/** Excel hücresindeki tarihi yyyy-aa-gg yapar. Okunamazsa 'HATALI:<metin>' döner. "19..10.2025" gibi yazımları da okur. */
 function excelTarih(v) {
   if (v == null || v === '') return '';
   if (v instanceof Date) { const d = new Date(v.getTime() + 12 * 3600e3); return d.toISOString().slice(0, 10); }
-  if (typeof v === 'number') { const d = new Date(Math.round((v - 25569) * 864e5) + 12 * 3600e3); return d.toISOString().slice(0, 10); }
+  if (typeof v === 'number') { if (v < 20000 || v > 80000) return 'HATALI:' + v; const d = new Date(Math.round((v - 25569) * 864e5) + 12 * 3600e3); return d.toISOString().slice(0, 10); }
   const s = String(v).trim();
-  let m = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
+  let m = s.match(/^(\d{1,2})\D{1,3}(\d{1,2})\D{1,3}(\d{4})$/);
   if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
   m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (m) return m[0];
   return 'HATALI:' + s;
 }
-const basNorm = s => trKucuk(s).replace(/[^a-zçğıöşü0-9]/g, '');
+function tarihGecerli(t) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t || '')) return false;
+  const y = +t.slice(0, 4), d = new Date(t + 'T12:00:00Z');
+  return y >= 2015 && y <= 2100 && !isNaN(d) && d.toISOString().slice(0, 10) === t;
+}
+const basNorm = s => asciiBuyuk(s).replace(/[^A-Z0-9]/g, '');
+// Farklı Excel düzenlerindeki sütun adları → alan
+const SUTUN_ESLE = {
+  YON: 'yon', EMANETYONU: 'yon', ISLEM: 'yon',
+  TARIH: 'tarih', VERILENTARIH: 'tarih', VERILISTARIHI: 'tarih', ALINANTARIH: 'tarih', ALISTARIHI: 'tarih', EMANETTARIHI: 'tarih', FISTARIHI: 'tarih',
+  EMANETVERILENTARIH: 'tarih2', EMANETALINANTARIH: 'tarih2',
+  CARI: 'cari', FIRMA: 'cari', FIRMAADI: 'cari', CARIUNVAN: 'cari', CARIADI: 'cari', UNVAN: 'cari',
+  MAGAZA: 'magaza', LOKASYON: 'magaza', MARKA: 'marka',
+  URUNKODU: 'kod', KOD: 'kod', STOKKODU: 'kod', MALZEMEKODU: 'kod',
+  URUNADI: 'ad', URUNTANIMI: 'ad', URUN: 'ad', MALZEME: 'ad', MALZEMETANIMI: 'ad', URUNACIKLAMASI: 'ad',
+  ADET: 'adet', URUNADET: 'adet', URUNADEDI: 'adet', MIKTAR: 'adet',
+  BIRIMFIYAT: 'fiyat', FIYAT: 'fiyat',
+  BELGENO: 'belge', IRSALIYENO: 'belge', IRSALIYE: 'belge',
+  BEKLENENDONUS: 'vade', BEKLENENDONUSTARIHI: 'vade', VADE: 'vade', VADETARIHI: 'vade',
+  TESLIMIADETARIHI: 'donus', TESLIMALINANTARIH: 'donus', TESLIMALINANTARIHI: 'donus', TESLIMEDILENTARIH: 'donus', TESLIMEDILENTARIHI: 'donus',
+  TESLIMTARIHI: 'donus', IADETARIHI: 'donus', DONUSTARIHI: 'donus', KAPANISTARIHI: 'donus', GERIALINANTARIH: 'donus',
+  EMANETDURUMU: 'durum', DURUM: 'durum', HAZIRDURUMU: 'durum2', TESLIMDURUMU: 'durum2',
+  MUSTERIADI: 'musteri', MUSTERI: 'musteri', MUSTERIADISOYADI: 'musteri',
+  ACIKLAMA: 'aciklama', NOT: 'aciklama', NOTLAR: 'aciklama', SIRA: 'sira', SIRANO: 'sira', NO: 'sira'
+};
+const cariAnahtar = u => asciiBuyuk(u).replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter(k => k && !KOD_ATLA.includes(k)).join(' ');
+function cariEsle(u) {
+  const t = trKucuk(u).replace(/\s+/g, ' ').trim(), a = cariAnahtar(u);
+  const c = S.veri.cariler;
+  const tam = c.find(x => trKucuk(x.unvan).replace(/\s+/g, ' ').trim() === t) || (a && c.find(x => cariAnahtar(x.unvan) === a));
+  if (tam) return tam;
+  // "EMEK MOİLYA" gibi yazım hataları: ilk anlamlı kelime tek bir cariye denk geliyorsa o
+  const ilk = a.split(' ')[0];
+  const aday = ilk && ilk.length >= 3 ? c.filter(x => cariAnahtar(x.unvan).split(' ')[0] === ilk) : [];
+  return aday.length === 1 ? aday[0] : null;
+}
+function katalogEsle(kod) {
+  const k = katF(kod); if (!k) return null;
+  const kat = S.katalog || [];
+  return kat.find(u => u.kF === k) || (k.length >= 6 ? kat.filter(u => u.kF.length >= 5 && k.startsWith(u.kF)).sort((a, b) => b.kF.length - a.kF.length)[0] : null) || null;
+}
 async function iceDosyaOku(dosya) {
   const alan = $('#iceOnizleme');
   try {
     await xlsxYukle();
     const wb = XLSX.read(await dosya.arrayBuffer(), { type: 'array', cellDates: true });
-    const ws = wb.Sheets[wb.SheetNames[0]];
-    const ham = XLSX.utils.sheet_to_json(ws, { defval: '', raw: true });
-    const harita = {};
-    SABLON_SUTUN.forEach(s => harita[basNorm(s)] = s);
-    Object.assign(harita, { yon: 'Yön', firma: 'Cari', cariunvan: 'Cari', unvan: 'Cari', urun: 'Ürün Adı', urunadi: 'Ürün Adı', kod: 'Ürün Kodu', miktar: 'Adet', irsaliyeno: 'Belge No', irsaliye: 'Belge No', fiyat: 'Birim Fiyat', vade: 'Beklenen Dönüş', donustarihi: 'Beklenen Dönüş', magaza: 'Mağaza', not: 'Açıklama' });
-    const hatalar = [], satirlar = [];
-    ham.forEach((r, i) => {
-      const o = {};
-      Object.keys(r).forEach(k => { const h = harita[basNorm(k)]; if (h) o[h] = r[k]; });
-      if (Object.values(o).every(x => String(x).trim() === '')) return;
-      const no = i + 2;
-      const yonH = trKucuk(o['Yön']).trim();
-      const yon = /^(aldık|aldik|alınan|alinan|alındı|a)$/.test(yonH) ? 'ALINAN' : /^(verdik|verilen|verildi|v)$/.test(yonH) ? 'VERILEN' : '';
-      const s = {
-        yon, tarih: excelTarih(o['Tarih']), cariUnvan: String(o['Cari'] || '').trim(), magaza: String(o['Mağaza'] || '').trim(),
-        marka: String(o['Marka'] || '').trim(), urunKodu: String(o['Ürün Kodu'] || '').trim(), urunAdi: String(o['Ürün Adı'] || '').trim(),
-        adet: typeof o['Adet'] === 'number' ? o['Adet'] : sayiOku(o['Adet']), birimFiyat: o['Birim Fiyat'] === '' || o['Birim Fiyat'] == null ? '' : (typeof o['Birim Fiyat'] === 'number' ? o['Birim Fiyat'] : sayiOku(o['Birim Fiyat'])),
-        belgeNo: String(o['Belge No'] || '').trim(), vadeTarihi: excelTarih(o['Beklenen Dönüş']), aciklama: String(o['Açıklama'] || '').trim()
-      };
-      if (!s.urunAdi) s.urunAdi = s.urunKodu;
-      const h = [];
-      if (!yon) h.push('Yön ALDIK/VERDİK olmalı');
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(s.tarih)) h.push('Tarih okunamadı');
-      if (s.vadeTarihi && !/^\d{4}-\d{2}-\d{2}$/.test(s.vadeTarihi)) h.push('Beklenen dönüş okunamadı');
-      if (s.cariUnvan.length < 2) h.push('Cari boş');
-      if (!s.urunAdi) h.push('Ürün boş');
-      if (!(s.adet > 0)) h.push('Adet geçersiz');
-      if (s.birimFiyat !== '' && !(s.birimFiyat >= 0)) h.push('Fiyat geçersiz');
-      if (h.length) hatalar.push(`Satır ${no}: ${h.join(', ')}`);
-      satirlar.push(s);
+    const sutunlar = r => { const m = {}; (r || []).forEach((c, j) => { const k = SUTUN_ESLE[basNorm(c)]; if (k && m[k] == null) m[k] = j; }); return m; };
+    const notSutunlari = r => { const n = []; const w = Math.max((r || []).length, 12); for (let j = 0; j < w; j++) if (!String((r || [])[j] == null ? '' : r[j]).trim()) n.push(j); return n; };
+    const bolumYonu = t => /EMANET VERIL|VERDIGIMIZ|VERILEN URUN/.test(t) ? 'VERILEN' : /EMANET ALIN|ALDIGIMIZ|ALINAN URUN/.test(t) ? 'ALINAN' : '';
+    // Başlıktaki tarih sütunu ("ALINAN TARİH" / "VERİLEN TARİH") en güvenilir yön bilgisidir; başlık kopyalanıp unutulsa bile
+    const basYonu = r => { const b = (r || []).map(basNorm); const a = b.some(x => /^(EMANET)?(ALINANTARIH|ALISTARIHI)$/.test(x)), v = b.some(x => /^(EMANET)?(VERILENTARIH|VERILISTARIHI)$/.test(x)); return a && !v ? 'ALINAN' : v && !a ? 'VERILEN' : ''; };
+    // ---- tüm sayfaları oku
+    const ham = [], sayfaOzet = [];
+    let tahminYon = '';
+    wb.SheetNames.forEach(sayfa => {
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[sayfa], { header: 1, defval: '', raw: true });
+      let hi = -1, enIyi = 0;
+      rows.slice(0, 15).forEach((r, i) => { const n = (r || []).filter(c => SUTUN_ESLE[basNorm(c)]).length; if (n > enIyi) { enIyi = n; hi = i; } });
+      if (enIyi < 3) return;
+      let sut = sutunlar(rows[hi]), notS = notSutunlari(rows[hi]);
+      const ust = asciiBuyuk(rows.slice(0, hi).map(r => (r || []).join(' ')).join(' ') + ' ' + sayfa + ' ' + dosya.name);
+      let bolum = basYonu(rows[hi]) || bolumYonu(ust);
+      if (!tahminYon) tahminYon = /VERILEN|VERDIK|VERDIGIMIZ/.test(ust) ? 'VERILEN' : /ALINAN|ALDIK|ALDIGIMIZ/.test(ust) ? 'ALINAN' : '';
+      let n = 0;
+      rows.slice(hi + 1).forEach((r, i) => {
+        r = r || [];
+        if (r.filter(c => SUTUN_ESLE[basNorm(c)]).length >= 3) { sut = sutunlar(r); notS = notSutunlari(r); if (basYonu(r)) bolum = basYonu(r); return; }
+        const m = sut;
+        const g = k => m[k] == null ? '' : r[m[k]];
+        const bos = k => String(g(k) == null ? '' : g(k)).trim() === '';
+        const metin = asciiBuyuk(r.filter(c => c !== '' && c != null).join(' '));
+        if (bos('kod') && bos('adet')) {
+          if (bolumYonu(metin)) bolum = bolumYonu(metin);
+          if (bos('ad') || bolumYonu(metin)) return;
+        }
+        ham.push({ sayfa, no: hi + i + 2, bolum, g, notlar: notS.map(j => r[j]).filter(v => v !== '' && v != null) });
+        n++;
+      });
+      sayfaOzet.push([sayfa, n]);
     });
-    if (!satirlar.length) { alan.innerHTML = '<div class="hata-kutu">Dosyada aktarılacak satır bulunamadı. Başlıkların şablondaki gibi olduğundan emin olun.</div>'; return; }
-    const yeniCari = [...new Set(satirlar.map(s => s.cariUnvan).filter(u => u && !S.veri.cariler.find(c => trKucuk(c.unvan).trim() === trKucuk(u).trim())))];
-    alan.innerHTML = `
-      ${hatalar.length ? `<div class="hata-kutu" style="margin-bottom:12px"><b>${hatalar.length} satırda hata var, düzeltip tekrar yükleyin:</b><br>${hatalar.slice(0, 15).map(esc).join('<br>')}${hatalar.length > 15 ? '<br>…' : ''}</div>` : `<div class="bilgi-bant"><b>${satirlar.length}</b> satır okundu · ALDIK: ${satirlar.filter(s => s.yon === 'ALINAN').length} · VERDİK: ${satirlar.filter(s => s.yon === 'VERILEN').length}${yeniCari.length ? ` · <b>${yeniCari.length}</b> yeni cari açılacak` : ''}</div>`}
-      <div class="tablo-kap" style="border:1px solid var(--cizgi);border-radius:10px;max-height:320px"><table class="tablo"><thead><tr><th>Yön</th><th>Tarih</th><th>Cari</th><th>Ürün</th><th class="sayi">Adet</th><th>Belge</th><th>Dönüş</th></tr></thead><tbody>
-      ${satirlar.slice(0, 50).map(s => `<tr><td>${s.yon ? `<span class="rozet ${YON[s.yon].sinif}">${YON[s.yon].ad}</span>` : '<span class="kirmizi">?</span>'}</td><td>${tarihF(s.tarih)}</td><td>${esc(s.cariUnvan)}</td><td>${esc(s.urunAdi)} <span class="kod">${esc(s.urunKodu)}</span></td><td class="sayi">${sayiF(s.adet)}</td><td>${esc(s.belgeNo)}</td><td>${tarihF(s.vadeTarihi)}</td></tr>`).join('')}
-      </tbody></table></div>${satirlar.length > 50 ? `<p class="soluk">… ilk 50 satır gösteriliyor.</p>` : ''}
-      ${hatalar.length ? '' : `<div style="margin-top:12px"><button class="btn ana" id="iceAktarBtn">${satirlar.length} satırı aktar</button></div>`}`;
-    const btn = $('#iceAktarBtn');
-    if (btn) btn.onclick = async () => {
-      if (!confirm(`${satirlar.length} satır sisteme eklenecek. Aynı dosyayı iki kez aktarırsanız kayıtlar çift olur. Devam edilsin mi?`)) return;
-      try { const r = await api('iceAktar', { satirlar }); bildir(`${r.satir} satır, ${r.fis} fiş olarak aktarıldı`, 'basari'); S.yonetimSekme = 'iceaktar'; sayfaGit('emanetler', { f: Object.assign(S.f, { durum: 'acik' }) }); }
-      catch (e) { bildir(e.message, 'hata'); }
+    if (!ham.length) { alan.innerHTML = '<div class="hata-kutu">Başlık satırı bulunamadı. İlk satırlarda "Firma/Cari, Ürün Kodu, Ürün Adı/Tanımı, Adet, Tarih" gibi sütun başlıkları olmalı.</div>'; return; }
+
+    // ---- satırları yorumla (seçimlere göre yeniden hesaplanır)
+    const yorumla = secim => {
+      const satirlar = [];
+      let tarihsizSay = 0, celiskiSay = 0;
+      const onceki = {};
+      ham.forEach(({ sayfa, no, bolum, g, notlar: ekNot }) => {
+        const duzelt = [], sorun = [], notlar = [];
+        const yaziMi = v => v !== '' && v != null && !(v instanceof Date) && typeof v !== 'number' && /^HATALI/.test(excelTarih(v));
+        // durumlar (iki durum sütunu olabilir; tarih sütununa yazılmış durumlar da sayılır)
+        const durumlar = [g('durum'), g('durum2')].map(x => String(x == null ? '' : x).trim()).filter(Boolean);
+        // tarih
+        const tHam = g('tarih');
+        let tarih = excelTarih(tHam);
+        if (yaziMi(tHam)) { if (/TESLIM|IADE|EDIL|ALIN/.test(asciiBuyuk(tHam))) durumlar.push(String(tHam).trim()); else notlar.push(String(tHam).trim()); }
+        if (!tarihGecerli(tarih)) {
+          const t2 = excelTarih(g('tarih2'));
+          if (tarihGecerli(t2)) { if (tarih && !/^HATALI/.test(tarih)) duzelt.push(`tarih ${tarihF(tarih)} hatalı → yan sütundaki ${tarihF(t2)} alındı`); tarih = t2; }
+          else if (tarih && !/^HATALI/.test(tarih)) { sorun.push(`tarih hatalı (${tarihF(tarih)})`); }
+          else if (/^\d{1,2}\D{1,3}\d{1,2}\D{1,3}\d{1,3}$/.test(String(tHam).trim()) && tarihGecerli(excelTarih(g('donus')))) {
+            // "6.02.202" gibi yılı eksik yazılmış tarih: gün/ay alınır, yıl teslim tarihinden tamamlanır
+            const p = String(tHam).trim().split(/\D+/), dn = excelTarih(g('donus'));
+            const aday = `${dn.slice(0, 4)}-${p[1].padStart(2, '0')}-${p[0].padStart(2, '0')}`;
+            if (tarihGecerli(aday) && aday <= dn) { tarih = aday; duzelt.push(`tarih "${String(tHam).trim()}" eksik yazılmış → ${tarihF(aday)} kabul edildi`); }
+            else sorun.push(`tarih okunamadı (${String(tHam).trim()})`);
+          }
+          else {
+            const k = sayfa + '|' + bolum;
+            if (onceki[k]) { tarih = onceki[k]; duzelt.push(`dosyada tarih yok → önceki satırın tarihi (${tarihF(tarih)}) verildi`); }
+            else sorun.push('tarih yok');
+          }
+        }
+        if (tarihGecerli(tarih)) onceki[sayfa + '|' + bolum] = tarih;
+        { const dh = g('donus'); if (yaziMi(dh) && /MEDI|MADI|MAMIS|MEMIS|DEGIL|BEKLI/.test(asciiBuyuk(dh))) durumlar.push(String(dh).trim()); }
+        const D = asciiBuyuk(durumlar.join(' | '));
+        const yonH = trKucuk(g('yon')).trim();
+        const yonAcik = /^(aldık|aldik|alınan|alinan|alındı|alindi|a|emanet aldık|emanet alındı)$/.test(yonH) ? 'ALINAN' : /^(verdik|verilen|verildi|v|emanet verdik|emanet verildi)$/.test(yonH) ? 'VERILEN' : '';
+        const yonDurum = /EMANET VERIL/.test(D) ? 'VERILEN' : /EMANET ALIN/.test(D) ? 'ALINAN' : '';
+        const yon = yonAcik || yonDurum || bolum || secim.yon;
+        if (!yon) sorun.push('yön anlaşılamadı');
+        // teslim/iade
+        const dHam = g('donus');
+        let donus = excelTarih(dHam);
+        let fatura = /FATURA|SATILDI|ODED|PARASI/.test(D);
+        if (yaziMi(dHam)) { notlar.push(String(dHam).trim()); if (/ODED|PARASI|FATURA|SATIN|SATILDI/.test(asciiBuyuk(dHam))) fatura = true; donus = ''; }
+        else if (donus && !tarihGecerli(donus)) { duzelt.push(`teslim tarihi hatalı (${donus}) → yok sayıldı`); donus = ''; }
+        ekNot.forEach(v => { if (yaziMi(v)) { const t = String(v).trim(); if (!notlar.includes(t)) notlar.push(t); if (/ODED|PARASI/.test(asciiBuyuk(t))) fatura = true; } });
+        const mus = String(g('musteri') || '').trim(); if (mus) notlar.push('Müşteri: ' + mus);
+        const olumsuz = /MEDI|MADI|MAMIS|MEMIS|DEGIL|BEKLI/.test(D);
+        const olumlu = /TESLIM|IADE|KAPAN|DONDU|FATURA|SATILDI|GERI|ODED|ALIDNI/.test(D.replace(/EMANET (VERIL|ALIN)[A-Z]*/g, ''));
+        let tarihsiz = false, celiskili = false;
+        if (donus && olumsuz) { celiskiSay++; celiskili = true; if (secim.celiski === 'acik') donus = ''; }
+        else if (!donus && (olumlu || fatura) && !olumsuz) {
+          tarihsizSay++; tarihsiz = true;
+          if (secim.tarihsiz === 'ayni') donus = tarih;
+          else if (secim.tarihsiz === 'kapali') donus = secim.tarih;
+        }
+        if (donus && tarihGecerli(tarih) && donus < tarih) {
+          duzelt.push(tarihsiz ? `seçilen kapanış tarihi emanet tarihinden önce → ${tarihF(tarih)} alındı` : `teslim tarihi (${tarihF(donus)}) emanet tarihinden önce yazılmış → aynı gün kabul edildi`);
+          donus = tarih;
+        }
+        // cari, ürün, adet
+        const hamCari = String(g('cari') || '').replace(/\s+/g, ' ').trim();
+        const cari = cariEsle(hamCari);
+        if (hamCari.length < 2) sorun.push('cari yok');
+        const kod = String(g('kod') == null ? '' : g('kod')).trim();
+        const kat = katalogEsle(kod);
+        let urunAdi = (String(g('ad') || '').replace(/\s+/g, ' ').trim() || kod).toLocaleUpperCase('tr-TR');
+        if (!urunAdi) sorun.push('ürün yok');
+        const aHam = g('adet');
+        let adet = typeof aHam === 'number' ? aHam : sayiOku(aHam);
+        if (aHam === '' || aHam == null) { adet = 1; duzelt.push('adet boş → 1 kabul edildi'); }
+        else if (!(adet > 0)) sorun.push('adet geçersiz (' + aHam + ')');
+        const fiyatH = g('fiyat');
+        const fiyat = fiyatH === '' || fiyatH == null ? '' : (typeof fiyatH === 'number' ? fiyatH : sayiOku(fiyatH));
+        const acik = String(g('aciklama') || '').trim();
+        satirlar.push({
+          yon, tarih, cariUnvan: cari ? cari.unvan : hamCari, magaza: String(g('magaza') || '').trim(),
+          marka: String(g('marka') || '').trim() || (kat ? kat.marka : '') || (/BELLONA/.test(asciiBuyuk(urunAdi)) ? 'Bellona' : /MONDI/.test(asciiBuyuk(urunAdi)) ? 'Mondi' : ''),
+          urunKodu: kod, urunAdi, adet,
+          birimFiyat: fiyat !== '' && fiyat >= 0 ? fiyat : (kat && kat.kF === katF(kod) && kat.toptan !== '' ? kat.toptan : ''),
+          belgeNo: String(g('belge') || '').trim(), vadeTarihi: tarihGecerli(excelTarih(g('vade'))) ? excelTarih(g('vade')) : '',
+          aciklama: [acik].concat(notlar).filter(Boolean).join(' · ').slice(0, 450),
+          donusTarihi: donus, kapanisTuru: fatura ? 'FATURA' : 'IADE',
+          _sayfa: sayfa, _no: no, _bolum: bolum, _cariYeni: !cari, _hamCari: hamCari, _tarihsiz: tarihsiz, _celiski: celiskili,
+          _durum: durumlar.join(' / '), _dosyaTarih: excelTarih(dHam), _duzelt: duzelt, _sorun: sorun
+        });
+      });
+      // listede olmayan cari farklı yazılmışsa ("YÜCELLER MOB" / "YÜCELLER") tek isimde birleştir
+      const grup = {};
+      satirlar.filter(x => x._cariYeni && x.cariUnvan).forEach(x => { const k = cariAnahtar(x.cariUnvan) || x.cariUnvan; (grup[k] = grup[k] || []).push(x); });
+      Object.values(grup).forEach(l => {
+        let ad = l.map(x => x.cariUnvan).sort((a, b) => b.length - a.length)[0].toLocaleUpperCase('tr-TR');
+        ad = ad.replace(/ MOB$/, ' MOB.').replace(/ MOBİLYA$/, ' MOB.');
+        l.forEach(x => { x.cariUnvan = ad; });
+      });
+      return { satirlar, tarihsizSay, celiskiSay };
     };
+
+    const secim = { yon: tahminYon, tarihsiz: '', tarih: bugun(), celiski: '' };
+    const goster = () => {
+      const { satirlar, tarihsizSay, celiskiSay } = yorumla(secim);
+      const atla = satirlar.filter(s => s._sorun.length), aktar = satirlar.filter(s => !s._sorun.length);
+      const yonsuz = satirlar.some(s => !s._bolum && !s.yon) || (satirlar.some(s => !s._bolum) && !tahminYon);
+      const bekliyor = (tarihsizSay && !secim.tarihsiz) || (celiskiSay && !secim.celiski) || satirlar.some(s => !s.yon);
+      const eslesen = [...new Set(aktar.filter(s => !s._cariYeni && s._hamCari.replace(/\s+/g, ' ') !== s.cariUnvan).map(s => `${s._hamCari} → ${s.cariUnvan}`))];
+      const yeniCari = [...new Set(aktar.filter(s => s._cariYeni).map(s => s.cariUnvan))];
+      const kapali = aktar.filter(s => s.donusTarihi).length;
+      const fisSay = new Set(aktar.map(s => [s.yon, s.tarih, trKucuk(s.cariUnvan), s.belgeNo, s.magaza, s.vadeTarihi].join('|'))).size;
+      const duzeltSay = aktar.filter(s => s._duzelt.length).length;
+      const cift = aktar.filter(s => S.veri.emanetler.some(e => e.durum !== 'IPTAL' && e.yon === s.yon && e.tarih === s.tarih && trKucuk(e.cariUnvan) === trKucuk(s.cariUnvan) && (e.urunKodu || e.urunAdi) === (s.urunKodu || s.urunAdi) && Number(e.adet) === Number(s.adet))).length;
+      const turuncu = 'background:var(--aldik-a);color:#7a3d00;line-height:1.75';
+      const sirali = atla.concat(aktar.filter(s => s._duzelt.length || s._tarihsiz || s._celiski), aktar.filter(s => !s._duzelt.length && !s._tarihsiz && !s._celiski));
+      alan.innerHTML = `
+        ${yonsuz ? `<div class="btn-grup" style="margin-bottom:12px"><span>Yönü dosyada yazmayan satırlar:</span>
+          <select class="girdi" id="iceYon" style="width:auto"><option value="">— seçin —</option><option value="VERILEN" ${secim.yon === 'VERILEN' ? 'selected' : ''}>⬆ Firmaya VERDİK</option><option value="ALINAN" ${secim.yon === 'ALINAN' ? 'selected' : ''}>⬇ Firmadan ALDIK</option></select></div>` : ''}
+        ${tarihsizSay ? `<div class="bilgi-bant" style="${turuncu}"><b>${tarihsizSay} satırın durumu "teslim edildi/alındı" (veya "parası ödendi") ama teslim tarihi yok.</b> Bunlar nasıl aktarılsın?<br>
+          <label class="onay"><input type="radio" name="tsMod" value="ayni" ${secim.tarihsiz === 'ayni' ? 'checked' : ''}> Kapanmış say — kapanış tarihi = emanet tarihi</label><br>
+          <label class="onay"><input type="radio" name="tsMod" value="kapali" ${secim.tarihsiz === 'kapali' ? 'checked' : ''}> Kapanmış say — kapanış tarihi: <input type="date" class="girdi" id="tsTarih" value="${secim.tarih}" style="width:auto;min-height:32px;padding:4px 8px"></label><br>
+          <label class="onay"><input type="radio" name="tsMod" value="acik" ${secim.tarihsiz === 'acik' ? 'checked' : ''}> Açık bırak (sonra kontrol edip ekrandan kapatırım)</label></div>` : ''}
+        ${celiskiSay ? `<div class="bilgi-bant" style="${turuncu}"><b>${celiskiSay} satırın durumu "teslim edilmedi/alınmadı" ama teslim tarihi dolu.</b> Hangisi doğru?<br>
+          <label class="onay"><input type="radio" name="csMod" value="acik" ${secim.celiski === 'acik' ? 'checked' : ''}> Durum doğru: <b>açık</b> say, tarihi yok say</label><br>
+          <label class="onay"><input type="radio" name="csMod" value="kapali" ${secim.celiski === 'kapali' ? 'checked' : ''}> Tarih doğru: dosyadaki tarihle <b>kapanmış</b> say</label></div>` : ''}
+        <div class="bilgi-bant" style="line-height:1.75"><b>${satirlar.length}</b> satır okundu${sayfaOzet.length > 1 ? ` (${sayfaOzet.map(([a, n]) => esc(a) + ': ' + n).join(', ')})` : ''} → <b>${aktar.length}</b> satır aktarılacak, <b>${fisSay}</b> fiş oluşacak.<br>
+          ALDIK ${aktar.filter(s => s.yon === 'ALINAN').length} · VERDİK ${aktar.filter(s => s.yon === 'VERILEN').length} · ${aktar.length - kapali} kalem <b>açık</b>, ${kapali} kalem <b>kapanmış</b> olarak gelecek.
+          ${duzeltSay ? `<br>${duzeltSay} satırda küçük düzeltme yapıldı (tabloda turuncu not olarak görünür).` : ''}
+          ${eslesen.length ? `<br>Cari eşleşti: ${eslesen.map(esc).join(', ')}` : ''}${yeniCari.length ? `<br><b>${yeniCari.length}</b> yeni cari açılacak: ${yeniCari.map(esc).join(', ')}` : ''}</div>
+        ${atla.length ? `<div class="hata-kutu" style="margin-bottom:12px;line-height:1.6"><b>${atla.length} satır aktarılmayacak</b> (dosyada düzeltip sonra ayrıca yükleyebilirsiniz):<br>${atla.slice(0, 20).map(s => `${esc(s._sayfa)} satır ${s._no}: ${esc(s.urunAdi.slice(0, 40))} — ${esc(s._sorun.join(', '))}`).join('<br>')}${atla.length > 20 ? '<br>…' : ''}</div>` : ''}
+        ${cift ? `<div class="hata-kutu" style="margin-bottom:12px">⚠ ${cift} satır sistemde zaten var gibi görünüyor (aynı cari, tarih, ürün ve adet). Bu dosyayı daha önce aktardıysanız tekrar aktarmayın.</div>` : ''}
+        <div class="tablo-kap" style="border:1px solid var(--cizgi);border-radius:10px;max-height:420px"><table class="tablo"><thead><tr><th>Satır</th><th>Yön</th><th>Tarih</th><th>Cari</th><th>Ürün</th><th class="sayi">Adet</th><th>Durum</th></tr></thead><tbody>
+        ${sirali.slice(0, 200).map(s => `<tr style="${s._sorun.length ? 'background:var(--kirmizi-a)' : ''}"><td class="soluk" style="font-size:12px;white-space:nowrap">${sayfaOzet.length > 1 ? esc(s._sayfa.slice(0, 14)) + ' ' : ''}${s._no}</td>
+          <td>${s.yon ? `<span class="rozet ${YON[s.yon].sinif}">${YON[s.yon].ad}</span>` : '<span class="kirmizi">?</span>'}</td><td style="white-space:nowrap">${tarihGecerli(s.tarih) ? tarihF(s.tarih) : `<span class="kirmizi">${esc(s.tarih.replace('HATALI:', ''))}</span>`}</td>
+          <td>${esc(s.cariUnvan)}${s._cariYeni ? ' <span class="rozet r-kismi">yeni</span>' : ''}</td>
+          <td><div class="urun-ad" style="font-weight:500">${esc(s.urunAdi)}</div><span class="kod">${esc(s.urunKodu)}</span>${s.marka ? ` <span class="rozet r-marka">${esc(s.marka)}</span>` : ''}
+            ${s._sorun.length ? `<div class="kirmizi" style="font-size:12px">✕ ${esc(s._sorun.join(', '))}</div>` : ''}${s._duzelt.map(d => `<div style="font-size:12px;color:#8a4b00">✎ ${esc(d)}</div>`).join('')}${s.aciklama ? `<div class="soluk" style="font-size:12px">${esc(s.aciklama)}</div>` : ''}</td>
+          <td class="sayi">${sayiF(s.adet)}</td>
+          <td>${s._sorun.length ? '<span class="rozet r-iptal">Atlanacak</span>' : s.donusTarihi ? `<span class="rozet r-kapandi">${s.kapanisTuru === 'FATURA' ? 'Faturalandı' : 'Kapandı'} ${tarihF(s.donusTarihi)}</span>` : '<span class="rozet r-acik">Açık</span>'}
+            ${s._tarihsiz ? `<div class="soluk" style="font-size:11.5px">dosyada: ${esc(s._durum)}, tarih yok</div>` : ''}${s._celiski ? `<div class="soluk" style="font-size:11.5px">dosyada: ${esc(s._durum)}, tarih ${tarihF(s._dosyaTarih)}</div>` : ''}</td></tr>`).join('')}
+        </tbody></table></div>${sirali.length > 200 ? `<p class="soluk">… ilk 200 satır gösteriliyor (sorunlu ve düzeltilenler en üstte).</p>` : ''}
+        ${!aktar.length ? '' : bekliyor ? '<p class="soluk" style="margin-top:12px">Aktarmak için yukarıdaki seçimleri yapın.</p>' : `<div style="margin-top:12px"><button class="btn ana" id="iceAktarBtn">${aktar.length} satırı aktar</button>${atla.length ? ` <span class="soluk">(${atla.length} satır atlanacak)</span>` : ''}</div>`}`;
+      const ys = $('#iceYon'); if (ys) ys.onchange = () => { secim.yon = ys.value; goster(); };
+      $$('[name=tsMod]').forEach(r => r.onchange = () => { secim.tarihsiz = r.value; goster(); });
+      $$('[name=csMod]').forEach(r => r.onchange = () => { secim.celiski = r.value; goster(); });
+      const tt = $('#tsTarih'); if (tt) tt.onchange = () => { secim.tarih = tt.value || bugun(); secim.tarihsiz = 'kapali'; goster(); };
+      const btn = $('#iceAktarBtn');
+      if (btn) btn.onclick = async () => {
+        if (!confirm(`${aktar.length} satır sisteme eklenecek. Aynı dosyayı iki kez aktarırsanız kayıtlar çift olur. Devam edilsin mi?`)) return;
+        const gonder = aktar.map(s => { const o = {}; Object.keys(s).forEach(k => { if (k[0] !== '_') o[k] = s[k]; }); return o; });
+        try { const r = await api('iceAktar', { satirlar: gonder }); bildir(`${r.satir} satır, ${r.fis} fiş olarak aktarıldı${r.kapanan ? ` (${r.kapanan} kalem kapalı)` : ''}`, 'basari'); S.yonetimSekme = 'iceaktar'; sayfaGit('emanetler', { f: Object.assign(S.f, { durum: 'tum' }) }); }
+        catch (e) { bildir(e.message, 'hata'); }
+      };
+    };
+    goster();
   } catch (e) { alan.innerHTML = `<div class="hata-kutu">${esc(e.message)}</div>`; }
 }
 
