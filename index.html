@@ -992,7 +992,14 @@ function yonetimCiz() {
       <td><button class="btn kucuk" data-act="kullaniciForm" data-k="${esc(k.kullanici)}">Düzenle</button></td></tr>`).join('')}
     </tbody></table></div>`;
   } else if (aktif === 'ayarlar') {
-    ic = `<div class="kart-bas"><h2>Mağaza ve marka listeleri</h2></div><div class="kart-ic">
+    const ay = S.veri.ayarlar, kEposta = S.veri.kullanicilar.filter(k => k.aktif === 'EVET' && k.eposta && k.rol !== 'izleyici').map(k => k.eposta);
+    ic = `<div class="kart-bas"><h2>Haftalık e-posta raporu</h2></div><div class="kart-ic">
+      <p class="ipucu" style="margin:0 0 12px">Her <b>pazartesi saat 10:00</b>'da <b>${esc(ay.postaGonderen || 'info@halemobilya.com.tr')}</b> adresinden açık emanetlerin listesi gider: firma firma, her ürünün <b>kaç gündür</b> bizde ya da onlarda beklediği, 30 ve 90 günü geçenler renkli. Geçen haftanın yeni emanetleri ve kapanışları da raporda yer alır.</p>
+      ${ay.raporSonraki ? `<div class="bilgi-bant" style="margin:0 0 12px">Sonraki gönderim: <b>${esc(ay.raporSonraki)}</b></div>` : ''}
+      <label class="alan" style="flex-direction:row;align-items:center;gap:8px;margin-bottom:10px"><input type="checkbox" id="ayRaporAcik" ${ay.raporAcik !== false ? 'checked' : ''}> <span style="margin:0">Haftalık rapor gönderilsin</span></label>
+      <label class="alan"><span>Alıcılar <span class="ipucu">· her satıra bir e-posta. Boş bırakılırsa kullanıcı kartlarındaki e-postalara gider${kEposta.length ? ' (' + esc(kEposta.join(', ')) + ')' : ' (şu an kimsede e-posta yok)'}</span></span><textarea class="girdi" id="ayRaporAlici" rows="4" placeholder="ahmet@halemobilya.com.tr">${esc((ay.raporAlicilar || []).join('\n'))}</textarea></label>
+      <div class="btn-grup" style="margin-top:12px"><button class="btn ana" data-act="ayarKaydet">Kaydet</button><button class="btn" data-act="raporTest">✉ Şimdi test maili gönder</button></div></div></div>
+      <div class="kart" style="margin-top:16px"><div class="kart-bas"><h2>Mağaza ve marka listeleri</h2></div><div class="kart-ic">
       <div class="izgara i2">
         <label class="alan"><span>Mağazalar / lokasyonlar <span class="ipucu">· her satıra bir tane</span></span><textarea class="girdi" id="ayMagaza" rows="7">${esc(S.veri.ayarlar.magazalar.join('\n'))}</textarea></label>
         <label class="alan"><span>Markalar <span class="ipucu">· her satıra bir tane</span></span><textarea class="girdi" id="ayMarka" rows="7">${esc(S.veri.ayarlar.markalar.join('\n'))}</textarea></label>
@@ -1918,8 +1925,18 @@ document.addEventListener('click', async ev => {
   else if (a === 'yonSekme') { S.yonetimSekme = b.dataset.s; if (b.dataset.s === 'log') S.log = null; ciz(); }
   else if (a === 'kullaniciForm') kullaniciForm(b.dataset.k);
   else if (a === 'ayarKaydet') {
-    try { await api('ayarKaydet', { ayarlar: { magazalar: $('#ayMagaza').value.split('\n'), markalar: $('#ayMarka').value.split('\n') } }); ciz(); bildir('Ayarlar kaydedildi', 'basari'); }
+    try { await api('ayarKaydet', { ayarlar: { magazalar: $('#ayMagaza').value.split('\n'), markalar: $('#ayMarka').value.split('\n'), raporAlicilar: $('#ayRaporAlici').value.split(/[\n,;]+/).map(x => x.trim()).filter(Boolean), raporAcik: $('#ayRaporAcik').checked } }); ciz(); bildir('Ayarlar kaydedildi', 'basari'); }
     catch (e) { bildir(e.message, 'hata'); }
+  }
+  else if (a === 'raporTest') {
+    b.disabled = true;
+    try {
+      const r = await api('raporGonder', {});
+      bildir('Test raporu ' + (r.gonderen || '') + ' adresinden gönderildi → ' + r.alicilar.join(', '), 'basari');
+      if (r.uyari) setTimeout(() => bildir(r.uyari, 'hata'), 400);
+    }
+    catch (e) { bildir(/Bilinmeyen işlem/.test(e.message) ? 'Sunucu kodu eski: Code.gs\'i güncelleyip "Yeni sürüm" dağıtın.' : e.message, 'hata'); }
+    finally { b.disabled = false; }
   }
   else if (a === 'sablonIndir') sablonIndir();
   else if (a === 'logYukle') { S.log = null; $('#logAlan').innerHTML = '<div class="bos">Yükleniyor…</div>'; logYukle(); }
