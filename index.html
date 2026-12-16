@@ -330,7 +330,7 @@ table.tablo{width:100%;border-collapse:collapse;font-size:13.5px}
 /* =====================================================================
    AYAR: Apps Script dağıtımından aldığınız /exec adresini buraya yapıştırın
    ===================================================================== */
-const API_URL = 'https://script.google.com/macros/s/AKfycbxQUmXaHasClVXQIKYR0CA2uXXs6wHCK4_kOfq6kQy92T98N9tExGgk_Vi3BCX9a0K7/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbzIe3yymsYKnmv5_lQy92Fkt6JEhuEU95-PrcqkA1HQ80LyCwwuZwsY9N-pvf4RNKg-/exec';
 
 /* ===================================================================== */
 const SURUM = '1.2';
@@ -573,6 +573,7 @@ async function api(islem, veri, secenek) {
       throw new Error(j.hata || 'Bilinmeyen hata');
     }
     if (j.veri) veriYukle(j.veri);
+    if (j.bildirimHata) setTimeout(() => bildir('Kayıt tamam, ancak bildirim maili gönderilemedi: ' + j.bildirimHata, 'hata'), 600);
     return j;
   } catch (e) {
     if (e && e.name === 'AbortError') throw new Error('Sunucu 1 dakikadır yanıt vermedi. Google tarafı geçici olarak yavaş olabilir; birkaç saniye sonra tekrar deneyin.');
@@ -999,6 +1000,12 @@ function yonetimCiz() {
       <label class="alan" style="flex-direction:row;align-items:center;gap:8px;margin-bottom:10px"><input type="checkbox" id="ayRaporAcik" ${ay.raporAcik !== false ? 'checked' : ''}> <span style="margin:0">Haftalık rapor gönderilsin</span></label>
       <label class="alan"><span>Alıcılar <span class="ipucu">· her satıra bir e-posta. Boş bırakılırsa kullanıcı kartlarındaki e-postalara gider${kEposta.length ? ' (' + esc(kEposta.join(', ')) + ')' : ' (şu an kimsede e-posta yok)'}</span></span><textarea class="girdi" id="ayRaporAlici" rows="4" placeholder="ahmet@halemobilya.com.tr">${esc((ay.raporAlicilar || []).join('\n'))}</textarea></label>
       <div class="btn-grup" style="margin-top:12px"><button class="btn ana" data-act="ayarKaydet">Kaydet</button><button class="btn" data-act="raporTest">✉ Şimdi test maili gönder</button></div></div></div>
+      <div class="kart" style="margin-top:16px"><div class="kart-bas"><h2>Anlık e-posta bildirimi</h2></div><div class="kart-ic">
+      <p class="ipucu" style="margin:0 0 12px">Sisteme <b>yeni emanet fişi</b> girildiği anda (aldık veya verdik) <b>${esc(ay.postaGonderen || 'info@halemobilya.com.tr')}</b> adresinden aşağıdaki kişilere mail gider: cari, irsaliye no, tarih, ürünler ve adetler, kaydeden kişi. Excel'den toplu aktarımda mail gönderilmez.</p>
+      <label class="alan" style="flex-direction:row;align-items:center;gap:8px;margin-bottom:6px"><input type="checkbox" id="ayBildirimAcik" ${ay.bildirimAcik !== false ? 'checked' : ''}> <span style="margin:0">Yeni emanet girildiğinde mail gönderilsin</span></label>
+      <label class="alan" style="flex-direction:row;align-items:center;gap:8px;margin-bottom:10px"><input type="checkbox" id="ayBildirimKapanis" ${ay.bildirimKapanis ? 'checked' : ''}> <span style="margin:0">Kapanışlarda da gönderilsin (geri verdik / geri aldık / faturalandı)</span></label>
+      <label class="alan"><span>Alıcılar <span class="ipucu">· her satıra bir e-posta</span></span><textarea class="girdi" id="ayBildirimAlici" rows="7">${esc((ay.bildirimAlicilar || []).join('\n'))}</textarea></label>
+      <div class="btn-grup" style="margin-top:12px"><button class="btn ana" data-act="ayarKaydet">Kaydet</button></div></div></div>
       <div class="kart" style="margin-top:16px"><div class="kart-bas"><h2>Mağaza ve marka listeleri</h2></div><div class="kart-ic">
       <div class="izgara i2">
         <label class="alan"><span>Mağazalar / lokasyonlar <span class="ipucu">· her satıra bir tane</span></span><textarea class="girdi" id="ayMagaza" rows="7">${esc(S.veri.ayarlar.magazalar.join('\n'))}</textarea></label>
@@ -1329,6 +1336,7 @@ function fisDetay(fisNo) {
       <div class="btn-grup">
         <button class="btn" data-act="fisYazdir">⎙ Fişi yazdır</button>
         ${yazabilir() && !tamIptal ? `<button class="btn" data-act="fisDuzenle">Düzenle</button>` : ''}
+        ${yazabilir() && !tamIptal ? `<button class="btn" data-act="fisBildirim" title="Bu fişin bildirim mailini alıcılara elle gönder">✉ Bildirim maili gönder</button>` : ''}
         ${yazabilir() && !tamIptal && !hareketVar ? `<button class="btn tehlike" data-act="fisIptal">Fişi iptal et</button>` : ''}
       </div>
       ${yazabilir() && acik.length ? `<button class="btn ana" data-act="fisHareket">İade / fatura gir</button>` : ''}
@@ -1338,6 +1346,13 @@ function fisDetay(fisNo) {
     const b = ev.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act;
     if (a === 'fisYazdir') fisYazdir(fisNo);
+    else if (a === 'fisBildirim') {
+      if (!confirm(`${e0.belgeNo || fisNo} fişinin bildirim maili info@halemobilya.com.tr adresinden alıcı listesindeki kişilere gönderilsin mi?`)) return;
+      b.disabled = true; const eski = b.textContent; b.textContent = 'Gönderiliyor…';
+      try { const r = await api('bildirimElle', { fisNo }); bildir(r.mesaj || 'Bildirim gönderildi', 'basari'); }
+      catch (e) { bildir(/Bilinmeyen işlem/.test(e.message) ? 'Sunucu kodu eski: Code.gs\'i güncelleyip "Yeni sürüm" dağıtın.' : e.message, 'hata'); }
+      finally { b.disabled = false; b.textContent = eski; }
+    }
     else if (a === 'fisDuzenle') { modalKapat(); fisForm(fisNo); }
     else if (a === 'fisHareket') { modalKapat(); hareketForm(acik.map(e => e.id), fisNo); }
     else if (a === 'cariAc') { ev.preventDefault(); modalKapat(true); sayfaGit('cariler', { cariId: b.dataset.id, cariSekme: 'acik' }); }
@@ -1925,7 +1940,7 @@ document.addEventListener('click', async ev => {
   else if (a === 'yonSekme') { S.yonetimSekme = b.dataset.s; if (b.dataset.s === 'log') S.log = null; ciz(); }
   else if (a === 'kullaniciForm') kullaniciForm(b.dataset.k);
   else if (a === 'ayarKaydet') {
-    try { await api('ayarKaydet', { ayarlar: { magazalar: $('#ayMagaza').value.split('\n'), markalar: $('#ayMarka').value.split('\n'), raporAlicilar: $('#ayRaporAlici').value.split(/[\n,;]+/).map(x => x.trim()).filter(Boolean), raporAcik: $('#ayRaporAcik').checked } }); ciz(); bildir('Ayarlar kaydedildi', 'basari'); }
+    try { await api('ayarKaydet', { ayarlar: { magazalar: $('#ayMagaza').value.split('\n'), markalar: $('#ayMarka').value.split('\n'), raporAlicilar: $('#ayRaporAlici').value.split(/[\n,;]+/).map(x => x.trim()).filter(Boolean), raporAcik: $('#ayRaporAcik').checked, bildirimAlicilar: $('#ayBildirimAlici').value.split(/[\n,;]+/).map(x => x.trim()).filter(Boolean), bildirimAcik: $('#ayBildirimAcik').checked, bildirimKapanis: $('#ayBildirimKapanis').checked } }); ciz(); bildir('Ayarlar kaydedildi', 'basari'); }
     catch (e) { bildir(e.message, 'hata'); }
   }
   else if (a === 'raporTest') {
