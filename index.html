@@ -52,12 +52,39 @@ a{color:var(--ana)}
 
 /* ---------- Alt nav (mobil) ---------- */
 .altnav{display:none}
+/* Hediye zigon */
+.zg-izgara{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px}
+@media(max-width:820px){.zg-izgara{grid-template-columns:1fr;gap:10px}.zg-kart{padding:12px 14px}.zg-kart .zg-sayi{font-size:26px;margin-top:6px}.zg-satirlar{margin-top:8px;padding-top:8px}.zg-satirlar b{font-size:14px}}
+.zg-kart{padding:16px 18px;position:relative}
+.zg-kart .zg-bas{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px}
+.zg-renk{width:30px;height:30px;border-radius:50%;flex-shrink:0;box-shadow:inset 0 -3px 6px rgba(0,0,0,.18),0 1px 2px rgba(0,0,0,.15)}
+.zg-GOLD{background:radial-gradient(circle at 35% 30%,#f6e27a,#c9a227 55%,#8a6d12)}
+.zg-KROM{background:radial-gradient(circle at 35% 30%,#ffffff,#b8c2cc 50%,#6b7682)}
+.zg-AHSAP{background:radial-gradient(circle at 35% 30%,#d9a066,#9c6331 55%,#5e3817)}
+.zg-kart .zg-sayi{font-size:34px;font-weight:700;margin:10px 0 0;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+.zg-kart .zg-sayi small{font-size:13px;font-weight:500;color:var(--soluk);margin-left:6px;letter-spacing:0}
+.zg-kart .zg-sayi.eksi{color:var(--kirmizi)}
+.zg-satirlar{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:12px;padding-top:12px;border-top:1px solid var(--cizgi);font-size:12px;color:var(--soluk)}
+.zg-satirlar b{display:block;font-size:16px;color:var(--yazi);font-variant-numeric:tabular-nums}
+.zg-tip-sec{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.zg-tip-sec button{border:2px solid var(--cizgi);background:#fff;border-radius:12px;padding:12px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13.5px;font-weight:600}
+.zg-tip-sec button small{font-weight:400;font-size:11.5px;color:var(--soluk)}
+.zg-tip-sec button small.eksi{color:var(--kirmizi);font-weight:600}
+.zg-tip-sec button.secili{border-color:var(--ana);background:var(--ana-a)}
+.zg-teslim{display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:12.5px;font-weight:600;white-space:nowrap}
+.zg-teslim input{width:20px;height:20px;accent-color:var(--yesil);cursor:pointer}
+.zg-teslim input:disabled{cursor:default}
+.seg{display:inline-flex;border:1px solid var(--cizgi);border-radius:9px;overflow:hidden;background:#fff}
+.seg button{border:0;background:none;padding:7px 12px;font-size:13px;cursor:pointer;color:var(--soluk);border-right:1px solid var(--cizgi)}
+.seg button:last-child{border-right:0}
+.seg button.secili{background:var(--ana);color:#fff;font-weight:600}
+.zg-not{font-size:12.5px;color:var(--soluk);background:#fff;border:1px dashed var(--cizgi);border-radius:10px;padding:10px 14px;margin-bottom:14px;line-height:1.5}
 @media (max-width:820px){
   .nav,.kul-ad{display:none}
   .ust-ic{padding:0 12px;gap:10px}
   .logo span{display:none}
   .altnav{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:30;background:#fff;border-top:1px solid var(--cizgi);padding:6px 6px calc(6px + env(safe-area-inset-bottom));justify-content:space-around;align-items:center}
-  .altnav button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--soluk);padding:4px 8px;cursor:pointer;min-width:60px}
+  .altnav button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--soluk);padding:4px 4px;cursor:pointer;min-width:52px}
   .altnav button.aktif{color:var(--ana);font-weight:600}
   .altnav .fab{background:var(--ana);color:#fff;width:52px;height:52px;min-width:52px;border-radius:50%;margin-top:-26px;box-shadow:0 6px 16px rgba(122,31,61,.4);justify-content:center}
   main{padding-bottom:90px!important}
@@ -412,7 +439,7 @@ const LOGO = {
 const S = {
   token: null, kul: null, veri: null, sayfa: 'ozet', cariId: null, cariSekme: 'acik', yonetimSekme: 'kullanicilar',
   f: { ara: '', yon: '', durum: 'acik', marka: '', magaza: '', cari: '', gecen: false, limit: 150 },
-  cariF: { ara: '', sadeceAcik: true }, log: null, sonYenile: 0, idx: null
+  cariF: { ara: '', sadeceAcik: true }, zF: { ara: '', durum: 'BEKLIYOR', tip: '' }, log: null, sonYenile: 0, idx: null
 };
 const YON = {
   ALINAN: { ad: 'Aldık', uzun: 'Firmadan aldık', ikon: '⬇', sinif: 'r-aldik', aciklama: 'Ürün bizde · firmaya ait' },
@@ -679,7 +706,7 @@ async function cikisYap(sessiz) {
 
 /* ---------------- Uygulama iskeleti ---------------- */
 const SAYFALAR = [
-  ['ozet', 'Özet', '◧'], ['emanetler', 'Emanetler', '☰'], ['cariler', 'Cariler', '⌂'], ['yonetim', 'Yönetim', '⚙']
+  ['ozet', 'Özet', '◧'], ['emanetler', 'Emanetler', '☰'], ['cariler', 'Cariler', '⌂'], ['zigon', 'Hediye Zigon', '◎'], ['yonetim', 'Yönetim', '⚙']
 ];
 function uygulamaCiz() {
   const k = S.kul;
@@ -700,6 +727,7 @@ function uygulamaCiz() {
     <button data-sayfa="emanetler"><span>☰</span>Emanetler</button>
     ${yazabilir() ? '<button class="fab" data-act="yeniFis" aria-label="Yeni emanet"><span style="font-size:26px;line-height:1">+</span></button>' : ''}
     <button data-sayfa="cariler"><span>⌂</span>Cariler</button>
+    <button data-sayfa="zigon"><span>◎</span>Zigon</button>
     <button data-sayfa="yonetim"><span>⚙</span>Diğer</button>
   </nav>`;
   if (window.innerWidth <= 820) { const yb = $('.yeni-btn'); yb && yb.remove(); }
@@ -716,7 +744,7 @@ function sayfaGit(s, ek) {
 function ciz() {
   if (!S.veri || !$('#icerik')) return;
   $$('[data-sayfa]').forEach(b => b.classList.toggle('aktif', b.dataset.sayfa === S.sayfa));
-  const fn = { ozet: ozetCiz, emanetler: emanetlerCiz, cariler: S.cariId ? cariDetayCiz : carilerCiz, yonetim: yonetimCiz }[S.sayfa];
+  const fn = { ozet: ozetCiz, emanetler: emanetlerCiz, cariler: S.cariId ? cariDetayCiz : carilerCiz, zigon: zigonCiz, yonetim: yonetimCiz }[S.sayfa];
   $('#icerik').innerHTML = fn();
   sayfaSonrasi();
 }
@@ -880,6 +908,153 @@ function emanetlerCiz() {
 }
 
 /* ---------------- CARİLER ---------------- */
+/* ---------------- HEDİYE ZİGON ---------------- */
+const ZTIP = { GOLD: 'Gold Zigon', KROM: 'Krom Zigon', AHSAP: 'Ahşap Zigon' };
+const ZDURUM = { BEKLIYOR: ['Teslim bekliyor', 'r-kismi'], TESLIM: ['Teslim edildi', 'r-kapandi'], IPTAL: ['İptal', 'r-iptal'] };
+function zigonHesap() {
+  const d = {};
+  Object.keys(ZTIP).forEach(t => d[t] = { giris: 0, cikis: 0, teslim: 0, bekleyen: 0, bekleyenSoz: 0 });
+  (S.veri.zigonStok || []).forEach(h => { if (!d[h.tip]) return; const a = Number(h.adet) || 0; if (h.tur === 'CIKIS') d[h.tip].cikis += a; else d[h.tip].giris += a; });
+  (S.veri.zigonHediye || []).forEach(z => { if (!d[z.tip]) return; const a = Number(z.adet) || 0; if (z.durum === 'TESLIM') d[z.tip].teslim += a; else if (z.durum === 'BEKLIYOR') { d[z.tip].bekleyen += a; d[z.tip].bekleyenSoz++; } });
+  Object.values(d).forEach(x => { x.stok = x.giris - x.cikis - x.teslim; x.gercek = x.stok - x.bekleyen; });
+  return d;
+}
+function zigonRozet(t) { return `<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><span class="zg-renk zg-${t}" style="width:14px;height:14px"></span>${esc(ZTIP[t] || t)}</span>`; }
+
+function zigonCiz() {
+  const d = zigonHesap(), F = S.zF, q = trKucuk(F.ara).trim();
+  const tum = (S.veri.zigonHediye || []).slice().sort((a, b) => (b.tarih + b.olusturma) < (a.tarih + a.olusturma) ? -1 : 1);
+  const l = tum.filter(z => (!F.durum || z.durum === F.durum) && (!F.tip || z.tip === F.tip) && (!q || trKucuk([z.musteri, z.telefon, z.belgeNo, z.magaza, z.aciklama].join(' ')).includes(q)));
+  const say = dr => tum.filter(z => z.durum === dr && (!F.tip || z.tip === F.tip)).length;
+  const stok = (S.veri.zigonStok || []).slice().sort((a, b) => (b.tarih + b.zaman) < (a.tarih + a.zaman) ? -1 : 1);
+  const kart = t => { const x = d[t]; return `<div class="kart zg-kart">
+      <div class="zg-bas"><span class="zg-renk zg-${t}"></span>${ZTIP[t]}</div>
+      <div class="zg-sayi ${x.gercek < 0 ? 'eksi' : ''}">${x.gercek}<small>gerçek stok</small></div>
+      <div class="soluk" style="font-size:12px">${x.gercek < 0 ? `⚠ ${-x.gercek} adet fazla söz verilmiş, stok girişi gerekli` : 'Hediye olarak verilebilecek miktar'}</div>
+      <div class="zg-satirlar"><div><b>${x.stok}</b>depoda</div><div><b>${x.bekleyen}</b>teslim bekleyen</div><div><b>${x.teslim}</b>teslim edildi</div></div>
+    </div>`; };
+  const tesKutu = z => z.durum === 'IPTAL' ? '<span class="soluk">–</span>'
+    : `<label class="zg-teslim" title="${z.durum === 'TESLIM' ? 'Teslim işaretini kaldır' : 'Teslim edildi olarak işaretle'}"><input type="checkbox" data-zteslim="${esc(z.id)}" ${z.durum === 'TESLIM' ? 'checked' : ''} ${yazabilir() ? '' : 'disabled'}>${z.durum === 'TESLIM' ? 'Teslim edildi' : 'Teslim et'}</label>`;
+  return `
+  <div class="sayfa-bas"><div><h1>Hediye Zigon</h1><p class="alt-baslik">Müşterilere söz verilen hediye zigonlar · stok dışı takip</p></div>
+    <div class="btn-grup">${yazabilir() ? '<button class="btn" data-act="zigonStokForm">+ Stok girişi</button><button class="btn ana" data-act="zigonForm">+ Hediye sözü</button>' : ''}</div></div>
+  <div class="zg-izgara">${Object.keys(ZTIP).map(kart).join('')}</div>
+  <div class="zg-not"><b>Depoda:</b> fiziksel olarak duran zigon; yalnızca teslim edilince düşer, asla eksiye inmez. <b>Gerçek stok:</b> depodakinden teslim bekleyen sözler düşülmüş hâli; söz verilince düşer, eksiye inebilir (fazla söz verildiğini gösterir).</div>
+  <div class="kart">
+    <div class="filtre">
+      <input class="girdi ara" type="search" placeholder="Müşteri, telefon, belge ara…" value="${esc(F.ara)}" data-zfiltre="ara">
+      <div class="seg">${[['BEKLIYOR', 'Teslim bekleyen'], ['TESLIM', 'Teslim edilen'], ['IPTAL', 'İptal'], ['', 'Tümü']].map(([k, a]) => `<button data-act="zFiltre" data-alan="durum" data-deger="${k}" class="${F.durum === k ? 'secili' : ''}">${a}${k ? ` (${say(k)})` : ''}</button>`).join('')}</div>
+      <div class="seg">${[['', 'Tüm tipler'], ...Object.entries(ZTIP).map(([k, v]) => [k, v.replace(' Zigon', '')])].map(([k, a]) => `<button data-act="zFiltre" data-alan="tip" data-deger="${k}" class="${F.tip === k ? 'secili' : ''}">${a}</button>`).join('')}</div>
+    </div>
+    ${l.length ? `
+    <div class="tablo-kap tablo-masa"><table class="tablo"><thead><tr><th>Teslim</th><th>Söz tarihi</th><th>Müşteri</th><th>Zigon</th><th class="sayi">Adet</th><th>Mağaza</th><th>Satış belgesi</th><th>Durum</th><th></th></tr></thead><tbody>
+    ${l.map(z => `<tr class="${z.durum === 'IPTAL' ? 'iptal' : ''}">
+      <td>${tesKutu(z)}</td>
+      <td>${tarihF(z.tarih)}</td>
+      <td><div class="urun-ad">${esc(z.musteri)}</div>${z.telefon ? `<span class="soluk" style="font-size:12px">${esc(z.telefon)}</span>` : ''}${z.aciklama ? `<div class="soluk" style="font-size:12px">${esc(z.aciklama)}</div>` : ''}</td>
+      <td>${zigonRozet(z.tip)}</td><td class="sayi">${sayiF(z.adet)}</td>
+      <td class="soluk">${esc(z.magaza) || '–'}</td><td class="soluk">${esc(z.belgeNo) || '–'}</td>
+      <td><span class="rozet ${ZDURUM[z.durum][1]}">${ZDURUM[z.durum][0]}</span>${z.durum === 'TESLIM' ? `<div class="soluk" style="font-size:11.5px;margin-top:3px">${tarihF(z.teslimTarihi)} · ${esc(kulAd(z.teslimEden))}</div>` : ''}${z.durum === 'IPTAL' ? `<div class="soluk" style="font-size:11.5px;margin-top:3px">${esc(z.iptalNedeni)}</div>` : ''}</td>
+      <td style="white-space:nowrap">${yazabilir() && z.durum !== 'IPTAL' ? `<button class="btn kucuk" data-act="zigonForm" data-id="${esc(z.id)}">Düzenle</button>` : ''}${yazabilir() && z.durum === 'BEKLIYOR' ? ` <button class="btn kucuk tehlike" data-act="zigonIptal" data-id="${esc(z.id)}">İptal</button>` : ''}</td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="kart-liste">${l.map(z => `<div class="liste-kart" style="cursor:default">
+      <div class="lk-ust"><div><div class="urun-ad">${esc(z.musteri)}</div><span class="soluk" style="font-size:12px">${tarihF(z.tarih)}${z.magaza ? ' · ' + esc(z.magaza) : ''}${z.telefon ? ' · ' + esc(z.telefon) : ''}</span></div><span class="rozet ${ZDURUM[z.durum][1]}">${ZDURUM[z.durum][0]}</span></div>
+      <div class="lk-alt" style="align-items:center"><span>${zigonRozet(z.tip)} × <b>${sayiF(z.adet)}</b></span>${tesKutu(z)}</div>
+      ${yazabilir() && z.durum !== 'IPTAL' ? `<div style="margin-top:8px;display:flex;gap:6px"><button class="btn kucuk" data-act="zigonForm" data-id="${esc(z.id)}">Düzenle</button>${z.durum === 'BEKLIYOR' ? `<button class="btn kucuk tehlike" data-act="zigonIptal" data-id="${esc(z.id)}">İptal</button>` : ''}</div>` : ''}
+    </div>`).join('')}</div>`
+    : `<div class="bos"><div class="b-ikon">◎</div>${tum.length ? 'Bu filtrede kayıt yok.' : 'Henüz hediye zigon sözü girilmedi.' + (yazabilir() ? ' Sağ üstteki <b>+ Hediye sözü</b> ile başlayın.' : '')}</div>`}
+  </div>
+  <div class="kart" style="margin-top:16px"><div class="kart-bas"><h2>Stok hareketleri</h2>${yazabilir() ? '<button class="btn kucuk" data-act="zigonStokForm">+ Stok girişi</button>' : ''}</div>
+    ${stok.length ? `<div class="tablo-kap"><table class="tablo"><thead><tr><th>Tarih</th><th>Zigon</th><th>İşlem</th><th class="sayi">Adet</th><th>Açıklama</th><th>Giren</th><th></th></tr></thead><tbody>
+    ${stok.map(h => `<tr><td>${tarihF(h.tarih)}</td><td>${zigonRozet(h.tip)}</td><td>${h.tur === 'CIKIS' ? '<span class="kirmizi">− Çıkış</span>' : '<span style="color:var(--yesil)">+ Giriş</span>'}</td>
+      <td class="sayi"><b>${sayiF(h.adet)}</b></td><td class="soluk">${esc(h.aciklama) || '–'}</td><td class="soluk" style="font-size:12.5px">${esc(kulAd(h.kullanici))}<br>${zamanF(h.zaman)}</td>
+      <td>${admin() ? `<button class="btn kucuk tehlike" data-act="zigonStokSil" data-id="${esc(h.id)}">Sil</button>` : ''}</td></tr>`).join('')}
+    </tbody></table></div>` : '<div class="bos" style="padding:24px">Henüz stok girişi yapılmadı. Depoya gelen hediye zigonları <b>+ Stok girişi</b> ile ekleyin.</div>'}
+  </div>`;
+}
+
+function zigonTipSecHtml(secili, d, alan) {
+  return `<div class="zg-tip-sec">${Object.keys(ZTIP).map(t => `<button type="button" data-ztip="${t}" class="${secili === t ? 'secili' : ''}"><span class="zg-renk zg-${t}"></span>${ZTIP[t]}<small class="${d[t][alan] < 0 ? 'eksi' : ''}">${alan === 'gercek' ? 'Gerçek stok' : 'Depoda'}: ${d[t][alan]}</small></button>`).join('')}</div>`;
+}
+
+function zigonForm(id) {
+  const d = zigonHesap();
+  const z = id ? (S.veri.zigonHediye || []).find(x => x.id === id) : null;
+  if (id && !z) return bildir('Kayıt bulunamadı', 'hata');
+  const v = z || { tip: '', adet: 1, tarih: bugun(), magaza: '' };
+  const magazalar = [...new Set([...S.veri.ayarlar.magazalar, v.magaza].filter(Boolean))];
+  const p = modalAc(`<div class="modal"><div class="modal-bas"><h2>${z ? 'Hediye sözünü düzenle' : 'Yeni hediye zigon sözü'}</h2><button class="kapat" data-kapat>×</button></div>
+    <form><div class="modal-ic">
+      <div class="alan" style="margin-bottom:4px"><span>Zigon tipi *</span></div>
+      ${zigonTipSecHtml(v.tip, d, 'gercek')}
+      <div class="izgara" style="grid-template-columns:2fr 1fr;gap:12px">
+        <label class="alan">Hediye sözü verilen müşteri *<input class="girdi" name="musteri" required maxlength="120" value="${esc(v.musteri)}" placeholder="Ad Soyad"></label>
+        <label class="alan">Adet<input class="girdi" name="adet" type="number" min="1" step="1" value="${esc(v.adet)}"></label>
+        <label class="alan"><span>Telefon <span class="ipucu">(ops.)</span></span><input class="girdi" name="telefon" inputmode="tel" maxlength="30" value="${esc(v.telefon)}"></label>
+        <label class="alan">Söz tarihi<input class="girdi" name="tarih" type="date" value="${esc(v.tarih)}" required></label>
+        <label class="alan">Mağaza<select class="girdi" name="magaza"><option value="">–</option>${magazalar.map(m => `<option ${v.magaza === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></label>
+        <label class="alan"><span>Satış / sipariş belge no <span class="ipucu">(ops.)</span></span><input class="girdi" name="belgeNo" maxlength="60" value="${esc(v.belgeNo)}"></label>
+      </div>
+      <label class="alan" style="margin-top:12px"><span>Not <span class="ipucu">(ops.)</span></span><input class="girdi" name="aciklama" maxlength="500" value="${esc(v.aciklama)}" placeholder="ör. koltuk takımı alımında hediye"></label>
+      ${z ? '' : `<label class="onay" style="margin-top:14px"><input type="checkbox" name="teslimEdildi"> Müşteriye şimdi teslim edildi <span class="ipucu">(işaretlerseniz depodan da düşer)</span></label>`}
+      <div class="hata-kutu" id="zgUyari" style="display:none;margin-top:12px"></div>
+    </div>
+    <div class="modal-alt"><span></span><div class="btn-grup"><button type="button" class="btn" data-kapat>Vazgeç</button><button class="btn ana">${z ? 'Kaydet' : 'Sözü kaydet'}</button></div></div></form></div>`);
+  let tip = v.tip;
+  const f = $('form', p);
+  const uyar = () => {
+    const u = $('#zgUyari', p); if (!tip) { u.style.display = 'none'; return; }
+    const adet = Number(f.adet.value) || 0, x = d[tip];
+    const mevcut = z && z.tip === tip && z.durum === 'BEKLIYOR' ? Number(z.adet) || 0 : 0;
+    const kalan = x.gercek + mevcut - (z && z.durum === 'TESLIM' ? 0 : adet);
+    const hemen = f.teslimEdildi && f.teslimEdildi.checked;
+    if (hemen && adet > x.stok) { u.style.display = ''; u.textContent = `Depoda ${x.stok} adet ${ZTIP[tip]} var; şimdi teslim edilemez. Önce stok girişi yapın ya da işareti kaldırın.`; }
+    else if (kalan < 0) { u.style.display = ''; u.textContent = `Bu sözle ${ZTIP[tip]} gerçek stoku ${kalan} olacak (${-kalan} adet fazla söz). Kaydedebilirsiniz; teslimden önce stok girişi gerekecek.`; }
+    else u.style.display = 'none';
+  };
+  p.addEventListener('click', ev => { const b = ev.target.closest('[data-ztip]'); if (!b) return; tip = b.dataset.ztip; $$('[data-ztip]', p).forEach(x => x.classList.toggle('secili', x === b)); uyar(); });
+  f.addEventListener('input', () => { f.dataset.kirli = '1'; uyar(); });
+  f.addEventListener('change', uyar);
+  setTimeout(() => (tip ? f.musteri : null) && f.musteri.focus(), 50);
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    if (!tip) return bildir('Zigon tipini seçin (Gold, Krom veya Ahşap)', 'hata');
+    const hediye = { id: z ? z.id : '', tip, musteri: f.musteri.value.trim(), adet: f.adet.value, telefon: f.telefon.value.trim(), tarih: f.tarih.value,
+      magaza: f.magaza.value, belgeNo: f.belgeNo.value.trim(), aciklama: f.aciklama.value.trim(), teslimEdildi: !!(f.teslimEdildi && f.teslimEdildi.checked) };
+    try { await api('zigonHediyeKaydet', { hediye }); delete f.dataset.kirli; modalKapat(); ciz(); bildir(z ? 'Kayıt güncellendi' : (hediye.teslimEdildi ? 'Hediye teslim edildi olarak kaydedildi' : 'Hediye sözü kaydedildi'), 'basari'); }
+    catch (e) { bildir(/Bilinmeyen işlem/.test(e.message) ? 'Sunucu kodu eski: Code.gs\'i güncelleyip "Yeni sürüm" dağıtın.' : e.message, 'hata'); }
+  };
+}
+
+function zigonStokForm() {
+  const d = zigonHesap();
+  const p = modalAc(`<div class="modal dar"><div class="modal-bas"><h2>Zigon stok hareketi</h2><button class="kapat" data-kapat>×</button></div>
+    <form><div class="modal-ic">
+      <div class="alan" style="margin-bottom:4px"><span>Zigon tipi *</span></div>
+      ${zigonTipSecHtml('', d, 'stok')}
+      <div class="seg" style="margin-bottom:14px"><button type="button" data-ztur="GIRIS" class="secili">+ Stok girişi</button><button type="button" data-ztur="CIKIS">− Çıkış (kırık, sayım farkı…)</button></div>
+      <div class="izgara" style="grid-template-columns:1fr 1fr;gap:12px">
+        <label class="alan">Adet *<input class="girdi" name="adet" type="number" min="1" step="1" value="1" required></label>
+        <label class="alan">Tarih<input class="girdi" name="tarih" type="date" value="${bugun()}" required></label>
+      </div>
+      <label class="alan" style="margin-top:12px"><span>Açıklama <span class="ipucu" id="zgAcikNot">(ops.)</span></span><input class="girdi" name="aciklama" maxlength="500" placeholder="ör. Bellona'dan 10 adet geldi"></label>
+    </div>
+    <div class="modal-alt"><span></span><div class="btn-grup"><button type="button" class="btn" data-kapat>Vazgeç</button><button class="btn ana">Kaydet</button></div></div></form></div>`);
+  let tip = '', tur = 'GIRIS';
+  const f = $('form', p);
+  p.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-ztip]'); if (b) { tip = b.dataset.ztip; $$('[data-ztip]', p).forEach(x => x.classList.toggle('secili', x === b)); }
+    const t = ev.target.closest('[data-ztur]'); if (t) { tur = t.dataset.ztur; $$('[data-ztur]', p).forEach(x => x.classList.toggle('secili', x === t)); $('#zgAcikNot', p).textContent = tur === 'CIKIS' ? '* zorunlu' : '(ops.)'; }
+  });
+  f.addEventListener('input', () => { f.dataset.kirli = '1'; });
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    if (!tip) return bildir('Zigon tipini seçin', 'hata');
+    try { await api('zigonStokEkle', { hareket: { tip, tur, adet: f.adet.value, tarih: f.tarih.value, aciklama: f.aciklama.value.trim() } }); delete f.dataset.kirli; modalKapat(); ciz(); bildir(`${ZTIP[tip]}: ${tur === 'CIKIS' ? '−' : '+'}${f.adet.value} adet kaydedildi`, 'basari'); }
+    catch (e) { bildir(/Bilinmeyen işlem/.test(e.message) ? 'Sunucu kodu eski: Code.gs\'i güncelleyip "Yeni sürüm" dağıtın.' : e.message, 'hata'); }
+  };
+}
+
 function carilerCiz() {
   const q = trKucuk(S.cariF.ara).trim();
   const l = S.veri.cariler.filter(c => {
@@ -1954,20 +2129,46 @@ document.addEventListener('click', async ev => {
     finally { b.disabled = false; }
   }
   else if (a === 'sablonIndir') sablonIndir();
+  else if (a === 'zFiltre') { S.zF[b.dataset.alan] = b.dataset.deger; ciz(); }
+  else if (a === 'zigonForm') zigonForm(b.dataset.id);
+  else if (a === 'zigonStokForm') zigonStokForm();
+  else if (a === 'zigonIptal') {
+    const z = (S.veri.zigonHediye || []).find(x => x.id === b.dataset.id); if (!z) return;
+    const n = await sor('Hediye sözünü iptal et', 'İptal nedeni', { aciklama: `<b>${esc(z.musteri)}</b> · ${esc(ZTIP[z.tip])} × ${sayiF(z.adet)} sözü iptal edilecek; gerçek stok geri artar. Kayıt silinmez.`, buton: 'İptal et', tehlike: true });
+    if (!n) return;
+    try { await api('zigonHediyeIptal', { id: z.id, neden: n }); ciz(); bildir('Söz iptal edildi', 'basari'); } catch (e) { bildir(e.message, 'hata'); }
+  }
+  else if (a === 'zigonStokSil') {
+    const h = (S.veri.zigonStok || []).find(x => x.id === b.dataset.id); if (!h) return;
+    if (!confirm(`${ZTIP[h.tip]} ${h.tur === 'CIKIS' ? 'çıkış' : 'giriş'} kaydı (${h.adet} adet, ${tarihF(h.tarih)}) silinsin mi?`)) return;
+    try { await api('zigonStokSil', { id: h.id }); ciz(); bildir('Stok kaydı silindi', 'basari'); } catch (e) { bildir(e.message, 'hata'); }
+  }
   else if (a === 'logYukle') { S.log = null; $('#logAlan').innerHTML = '<div class="bos">Yükleniyor…</div>'; logYukle(); }
 });
 
 document.addEventListener('input', ev => {
   const t = ev.target;
   if (t.dataset.filtre === 'ara') { clearTimeout(araZaman); araZaman = setTimeout(() => { S.f.ara = t.value; S.f.limit = 150; const pos = t.selectionStart; ciz(); const y = $('[data-filtre=ara]'); if (y) { y.focus(); try { y.setSelectionRange(pos, pos); } catch (e) {} } }, 220); }
+  if (t.dataset.zfiltre === 'ara') { clearTimeout(araZaman); araZaman = setTimeout(() => { S.zF.ara = t.value; const pos = t.selectionStart; ciz(); const y = $('[data-zfiltre=ara]'); if (y) { y.focus(); try { y.setSelectionRange(pos, pos); } catch (e) {} } }, 220); }
   if (t.dataset.cfiltre === 'ara') { clearTimeout(araZaman); araZaman = setTimeout(() => { S.cariF.ara = t.value; const pos = t.selectionStart; ciz(); const y = $('[data-cfiltre=ara]'); if (y) { y.focus(); try { y.setSelectionRange(pos, pos); } catch (e) {} } }, 220); }
 });
 document.addEventListener('change', ev => {
   const t = ev.target;
   if (t.dataset.filtre && t.dataset.filtre !== 'ara') { S.f[t.dataset.filtre] = t.type === 'checkbox' ? t.checked : t.value; S.f.limit = 150; ciz(); }
   if (t.dataset.cfiltre === 'sadeceAcik') { S.cariF.sadeceAcik = t.checked; ciz(); }
+  if (t.dataset.zteslim) zigonTeslimDegis(t);
   if (t.dataset.hepsi) $$(`[data-sec][data-yon="${t.dataset.hepsi}"]`).forEach(x => x.checked = t.checked);
 });
+async function zigonTeslimDegis(t) {
+  const z = (S.veri.zigonHediye || []).find(x => x.id === t.dataset.zteslim); if (!z) return;
+  const teslim = t.checked;
+  const soru = teslim ? `${z.musteri} · ${ZTIP[z.tip]} × ${sayiF(z.adet)} müşteriye teslim edildi olarak işaretlensin mi? Depo stoku ${sayiF(z.adet)} adet düşecek.`
+    : `${z.musteri} · ${ZTIP[z.tip]} teslim işareti kaldırılsın mı? Ürün depoya geri sayılır.`;
+  if (!confirm(soru)) { t.checked = !teslim; return; }
+  t.disabled = true;
+  try { await api('zigonTeslim', { id: z.id, teslim }); ciz(); bildir(teslim ? 'Teslim edildi olarak işaretlendi' : 'Teslim işareti kaldırıldı', 'basari'); }
+  catch (e) { t.checked = !teslim; t.disabled = false; bildir(/Bilinmeyen işlem/.test(e.message) ? 'Sunucu kodu eski: Code.gs\'i güncelleyip "Yeni sürüm" dağıtın.' : e.message, 'hata'); }
+}
 document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape' && $$('#modallar .perde').length) {
     const p = $$('#modallar .perde').pop();
